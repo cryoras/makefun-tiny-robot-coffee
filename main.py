@@ -1,17 +1,127 @@
-"""Coffee, held with both hands. Original deterministic Pillow illustration."""
+"""Coffee, held with both hands. Deterministic, dependency-free illustration."""
 
 import math
 import argparse
 from pathlib import Path
-
-from PIL import Image, ImageDraw
+import zlib
+import struct
 
 
 SCALE = 2
 INK = '#653e30'
 CREAM = '#fff2d7'
-image = Image.new('RGB', (2048, 2048), '#f8e6d3')
-draw = ImageDraw.Draw(image)
+
+
+def rgb(color):
+    return bytes.fromhex(color[1:])
+
+
+class Raster:
+    """RGB scanline rasterizer; large filled areas use bytearray slices."""
+
+    def __init__(self, width, height, background):
+        self.width = width
+        self.height = height
+        self.pixels = bytearray(rgb(background) * (width * height))
+
+    def span(self, y, left, right, color):
+        left = max(0, math.ceil(left))
+        right = min(self.width - 1, math.floor(right))
+        if 0 <= y < self.height and left <= right:
+            offset = (y * self.width + left) * 3
+            self.pixels[offset:offset + (right-left+1)*3] = color * (right-left+1)
+
+    def oval(self, coords, color):
+        x0, y0, x1, y1 = coords
+        # Inclusive pixel bounds mirror the existing drawing coordinates.
+        rx, ry = (x1-x0+1)/2, (y1-y0+1)/2
+        if rx <= 0 or ry <= 0:
+            return
+        cx, cy = (x0+x1)/2, (y0+y1)/2
+        for y in range(max(0, math.ceil(y0)), min(self.height-1, math.floor(y1))+1):
+            dx = rx * math.sqrt(max(0, 1-((y-cy)/ry)**2))
+            self.span(y, cx-dx, cx+dx, color)
+
+    def ellipse(self, coords, fill, outline=None, width=1):
+        self.oval(coords, rgb(outline or fill))
+        if outline and fill:
+            x0, y0, x1, y1 = coords
+            self.oval((x0+width, y0+width, x1-width, y1-width), rgb(fill))
+
+    def round_fill(self, coords, radius, color):
+        x0, y0, x1, y1 = coords
+        if x1 < x0 or y1 < y0:
+            return
+        r = max(0, min(radius, (x1-x0+1)/2, (y1-y0+1)/2))
+        for y in range(max(0, math.ceil(y0)), min(self.height-1, math.floor(y1))+1):
+            distance = max(y0+r-.5-y, y-(y1-r+.5), 0)
+            inset = r-math.sqrt(max(0, r*r-distance*distance)) if r else 0
+            self.span(y, x0+inset, x1-inset, color)
+
+    def rounded_rectangle(self, coords, radius, fill, outline=None, width=1):
+        self.round_fill(coords, radius, rgb(outline or fill))
+        if outline and fill:
+            x0, y0, x1, y1 = coords
+            self.round_fill((x0+width, y0+width, x1-width, y1-width),
+                            max(0, radius-width), rgb(fill))
+
+    def polygon(self, points, fill):
+        color = rgb(fill)
+        edges = list(zip(points, points[1:] + points[:1]))
+        for y in range(max(0, math.ceil(min(p[1] for p in points))),
+                       min(self.height, math.ceil(max(p[1] for p in points)))):
+            hits = []
+            for (x0,y0), (x1,y1) in edges:
+                if min(y0,y1) <= y+.5 < max(y0,y1):
+                    hits.append(x0 + (y+.5-y0)*(x1-x0)/(y1-y0))
+            hits.sort()
+            for i in range(0, len(hits)-1, 2):
+                self.span(y, hits[i], hits[i+1], color)
+
+    def line(self, points, fill, width, joint='curve'):
+        color = rgb(fill)
+        radius = width/2
+        for (x0,y0), (x1,y1) in zip(points, points[1:]):
+            length = math.hypot(x1-x0, y1-y0)
+            if length:
+                dx, dy = -(y1-y0)*radius/length, (x1-x0)*radius/length
+                self.polygon([(x0+dx,y0+dy),(x1+dx,y1+dy),
+                              (x1-dx,y1-dy),(x0-dx,y0-dy)], fill)
+        for x,y in points:
+            self.oval((x-radius,y-radius,x+radius,y+radius), color)
+
+    def save_png(self, path):
+        """2x2 box average, then RGB PNG with filter zero on every row."""
+        width, height = self.width//2, self.height//2
+        source = self.pixels
+        stride = self.width*3
+        rows = bytearray(height*(width*3+1))
+        for y in range(height):
+            start = y*2*stride
+            target = y*(width*3+1)+1
+            # Read both source scanlines once. Unroll the three channels to
+            # avoid a Python inner loop for every output pixel. Empty filter
+            # bytes remain zero in the preallocated destination buffer.
+            upper = source[start:start+stride]
+            lower = source[start+stride:start+2*stride]
+            for x in range(width):
+                a = x*6
+                b = target+x*3
+                rows[b] = (upper[a]+upper[a+3]+lower[a]+lower[a+3]+2)//4
+                rows[b+1] = (upper[a+1]+upper[a+4]+lower[a+1]+lower[a+4]+2)//4
+                rows[b+2] = (upper[a+2]+upper[a+5]+lower[a+2]+lower[a+5]+2)//4
+
+        def chunk(kind, data):
+            return (struct.pack('>I', len(data)) + kind + data
+                    + struct.pack('>I', zlib.crc32(kind+data) & 0xffffffff))
+
+        header = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+        path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header)
+                         + chunk(b'IDAT', zlib.compress(rows, 9))
+                         + chunk(b'IEND', b''))
+
+
+draw = Raster(2048, 2048, '#f8e6d3')
 
 
 def box(coords):
@@ -36,7 +146,7 @@ def line(points, fill, width):
 
 
 def curve(points, fill, width):
-    """Sample a cubic Bezier into a clean round-ended Pillow line."""
+    """Sample a cubic Bezier into a clean round-ended raster line."""
     a, b, c, d = points
     samples = []
     for i in range(81):
@@ -182,8 +292,7 @@ def render(output_directory='/output'):
 
     output = Path(output_directory)
     output.mkdir(parents=True, exist_ok=True)
-    image.resize((1024,1024), Image.Resampling.LANCZOS).save(
-        output / 'entry.png', 'PNG', optimize=True, compress_level=9)
+    draw.save_png(output / 'entry.png')
 
 
 if __name__ == '__main__':
