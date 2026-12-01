@@ -1,8 +1,8 @@
 # A Little Cup of Courage
 
-[![Competition](https://make.fun/api/badge/competition/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
-[![Rank](https://make.fun/api/badge/rank/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
-[![Reward](https://make.fun/api/badge/reward/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
+[![make.fun · u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f](https://make.fun/badge/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f.svg)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f?utm_source=github&utm_medium=readme&utm_campaign=u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
+[![rank](https://make.fun/badge/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f/cryoras/makefun-tiny-robot-coffee/rank.svg)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
+[![reward](https://make.fun/badge/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f/cryoras/makefun-tiny-robot-coffee/reward.svg)](https://make.fun/bounty/u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f?utm_source=github&utm_medium=readme&utm_campaign=u-mrgonagent-tiny-robot-coffee-buddy-art-jam-5111d88f)
 
 A tiny cream enamel robot hugs a terracotta latte with both hands. Sparkling eyes,
 rosy cheeks, a brick-red scarf and heart-shaped steam give it a cozy morning mood.
